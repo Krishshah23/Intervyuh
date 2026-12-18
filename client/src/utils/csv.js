@@ -1,12 +1,18 @@
+import { toDateInputValue } from './format';
+
 const COLUMNS = [
-  'company', 'role', 'date', 'round', 'result', 'rating',
+  'company', 'role', 'date', 'round', 'status', 'result', 'rating',
   'wentWell', 'wentWrong', 'questionsICouldntAnswer', 'keyLearning',
   'whatToImprove', 'topicsToPrepare', 'additionalNotes',
 ];
 
-function escapeCsvValue(value) {
-  const str = value === null || value === undefined ? '' : String(value);
-  if (/[",\n]/.test(str)) {
+// Spreadsheet apps run cells starting with these as formulas.
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+export function escapeCsvValue(value) {
+  let str = value === null || value === undefined ? '' : String(value);
+  if (FORMULA_START.test(str)) str = `'${str}`;
+  if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
@@ -15,13 +21,14 @@ function escapeCsvValue(value) {
 export function interviewsToCsv(interviews) {
   const header = COLUMNS.join(',');
   const rows = interviews.map((interview) =>
-    COLUMNS.map((col) => escapeCsvValue(col === 'date' ? new Date(interview.date).toISOString().slice(0, 10) : interview[col])).join(',')
+    COLUMNS.map((col) => escapeCsvValue(col === 'date' ? toDateInputValue(interview.date) : interview[col])).join(',')
   );
-  return [header, ...rows].join('\n');
+  // \r\n and a byte-order mark so Excel opens UTF-8 text correctly.
+  return `\uFEFF${[header, ...rows].join('\r\n')}`;
 }
 
-export function downloadCsv(filename, csvContent) {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+export function downloadFile(filename, content, type) {
+  const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -29,5 +36,9 @@ export function downloadCsv(filename, csvContent) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export function downloadCsv(filename, csvContent) {
+  downloadFile(filename, csvContent, 'text/csv;charset=utf-8;');
 }

@@ -1,64 +1,55 @@
-import { useEffect, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
-import Card from './Card';
+import { useChecklist } from '../hooks/queries';
 import { CHECKLIST_ITEMS } from '../utils/constants';
+import Card from './Card';
+import Alert from './Alert';
 
-const STORAGE_KEY = 'preInterviewChecklist';
-
-function loadChecked() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-export default function PreInterviewChecklist() {
-  const [checked, setChecked] = useState(loadChecked);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(checked));
-  }, [checked]);
-
-  const completedCount = Object.values(checked).filter(Boolean).length;
-
-  function toggle(item) {
-    setChecked((prev) => ({ ...prev, [item]: !prev[item] }));
-  }
-
-  function reset() {
-    setChecked({});
-  }
+/** The prep checklist for one upcoming interview, saved to the server. */
+export default function PreInterviewChecklist({ interview }) {
+  const checklist = useChecklist(interview._id);
+  const done = new Set(interview.checklist ?? []);
+  const completedCount = CHECKLIST_ITEMS.filter((item) => done.has(item)).length;
+  const percent = Math.round((completedCount / CHECKLIST_ITEMS.length) * 100);
 
   return (
     <Card>
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Before the Interview</h3>
-        <button
-          onClick={reset}
-          className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-        >
-          <RotateCcw className="h-3 w-3" /> Reset
-        </button>
+      <div className="mb-1 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Prep checklist</h2>
+        <span className="text-xs text-zinc-500 dark:text-zinc-400">
+          {completedCount} / {CHECKLIST_ITEMS.length}
+        </span>
       </div>
-      <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
-        {completedCount} / {CHECKLIST_ITEMS.length} completed
-      </p>
+      <div
+        className="mb-4 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
+        role="progressbar"
+        aria-label="Checklist progress"
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div className="h-full rounded-full bg-zinc-900 transition-all dark:bg-zinc-100" style={{ width: `${percent}%` }} />
+      </div>
+      {checklist.isError && (
+        <div className="mb-3">
+          <Alert>{checklist.error.message}</Alert>
+        </div>
+      )}
       <ul className="flex flex-col gap-2">
-        {CHECKLIST_ITEMS.map((item) => (
-          <li key={item}>
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700 dark:text-zinc-300">
-              <input
-                type="checkbox"
-                checked={!!checked[item]}
-                onChange={() => toggle(item)}
-                className="h-4 w-4 shrink-0 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500 dark:border-zinc-600 dark:bg-zinc-800"
-              />
-              <span className={checked[item] ? 'text-zinc-400 line-through' : ''}>{item}</span>
-            </label>
-          </li>
-        ))}
+        {CHECKLIST_ITEMS.map((item) => {
+          const checked = done.has(item);
+          return (
+            <li key={item}>
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700 dark:text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => checklist.mutate({ item, done: e.target.checked })}
+                  className="h-4 w-4 shrink-0 rounded border-zinc-300 accent-zinc-900 dark:border-zinc-600 dark:accent-zinc-100"
+                />
+                <span className={checked ? 'text-zinc-400 line-through' : ''}>{item}</span>
+              </label>
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );

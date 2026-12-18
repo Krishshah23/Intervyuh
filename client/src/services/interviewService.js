@@ -1,30 +1,19 @@
-import api from './api';
+import { request } from './api';
 
-export async function fetchInterviews(params = {}) {
-  const res = await api.get('/interviews', { params });
-  return res.data.data.interviews;
-}
+/** @returns {Promise<{ interviews: object[], pagination: { page, limit, total, totalPages } }>} */
+export const fetchInterviews = (params = {}, signal) => request({ url: '/interviews', params, signal });
 
-export async function fetchInterview(id) {
-  const res = await api.get(`/interviews/${id}`);
-  return res.data.data.interview;
-}
+/** @returns {Promise<{ interview, detectedWeaknesses, detectionSource, questions }>} */
+export const fetchInterview = (id, signal) => request({ url: `/interviews/${id}`, signal });
 
-export async function createInterview(payload) {
-  const res = await api.post('/interviews', payload);
-  return res.data.data.interview;
-}
+export const createInterview = async (payload) => (await request({ method: 'post', url: '/interviews', data: payload })).interview;
+export const updateInterview = async (id, payload) =>
+  (await request({ method: 'put', url: `/interviews/${id}`, data: payload })).interview;
+export const deleteInterview = (id) => request({ method: 'delete', url: `/interviews/${id}` });
 
-export async function updateInterview(id, payload) {
-  const res = await api.put(`/interviews/${id}`, payload);
-  return res.data.data.interview;
-}
+export const updateChecklist = async (id, item, done) =>
+  (await request({ method: 'put', url: `/interviews/${id}/checklist`, data: { item, done } })).interview;
 
-export async function deleteInterview(id) {
-  await api.delete(`/interviews/${id}`);
-}
+export const reanalyzeInterview = (id) => request({ method: 'post', url: `/interviews/${id}/analyze` });
 
-export async function fetchInsights() {
-  const res = await api.get('/insights');
-  return res.data.data;
-}
+export const fetchInsights = (signal) => request({ url: '/insights', signal });

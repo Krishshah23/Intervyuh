@@ -1,22 +1,37 @@
 import Button from './Button';
+import Modal from './Modal';
 
-export default function ConfirmDialog({ open, title, description, confirmLabel = 'Confirm', onConfirm, onCancel, loading }) {
-  if (!open) return null;
+export default function ConfirmDialog({
+  open,
+  title,
+  description,
+  confirmLabel = 'Confirm',
+  variant = 'danger',
+  onConfirm,
+  onCancel,
+  loading = false,
+  confirmDisabled = false,
+  children,
+}) {
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (!loading && !confirmDisabled) onConfirm();
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{title}</h2>
-        {description && <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">{description}</p>}
+    <Modal open={open} onClose={onCancel} title={title} description={description} dismissible={!loading}>
+      <form onSubmit={handleSubmit}>
+        {children && <div className="mt-4">{children}</div>}
         <div className="mt-6 flex justify-end gap-3">
+          {/* showModal() focuses the first control: Cancel, or the first field when there is one. */}
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={onConfirm} loading={loading}>
+          <Button type="submit" variant={variant} loading={loading} disabled={confirmDisabled}>
             {confirmLabel}
           </Button>
         </div>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

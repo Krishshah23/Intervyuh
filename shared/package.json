@@ -1,0 +1,6 @@
+{
+  "name": "@intervyuh/shared",
+  "private": true,
+  "type": "module",
+  "description": "Constants and validation schemas shared by the client and the server. Kept dependency-free: schemas are built from the caller's own zod instance."
+}

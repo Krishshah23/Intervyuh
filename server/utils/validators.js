@@ -1,71 +1,44 @@
+import { z } from 'zod';
+import { createSchemas, fieldErrorsFrom } from '../../shared/schemas.js';
 import { ApiError } from './ApiError.js';
-import { ROUND_OPTIONS, RESULT_OPTIONS } from '../models/Interview.js';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const schemas = createSchemas(z);
 
-export function validateRegisterInput({ name, email, password, confirmPassword }) {
-  if (!name || !name.trim()) throw new ApiError(400, 'Please enter your name.');
-  if (!email || !EMAIL_RE.test(email)) throw new ApiError(400, 'Please enter a valid email address.');
-  if (!password || password.length < 6) throw new ApiError(400, 'Password must be at least 6 characters.');
-  if (confirmPassword !== undefined && password !== confirmPassword) {
-    throw new ApiError(400, 'Passwords do not match.');
-  }
+/**
+ * Parses `input` with `schema`. Unknown keys are stripped. On failure throws a
+ * 400 whose message is the first problem and whose `fieldErrors` map lets the
+ * client highlight every invalid field.
+ */
+export function parseOrThrow(schema, input, fallbackMessage = 'The data you submitted is invalid.') {
+  const result = schema.safeParse(input ?? {});
+  if (result.success) return result.data;
+  const fieldErrors = fieldErrorsFrom(result.error);
+  const message = result.error.issues[0]?.message || fallbackMessage;
+  throw new ApiError(400, message, { fieldErrors });
 }
 
-export function validateLoginInput({ email, password }) {
-  if (!email || !EMAIL_RE.test(email)) throw new ApiError(400, 'Please enter a valid email address.');
-  if (!password) throw new ApiError(400, 'Please enter your password.');
-}
-
-export function validateInterviewInput(body, { partial = false } = {}) {
-  const required = ['company', 'role', 'date', 'round', 'result', 'rating'];
-
-  if (!partial) {
-    for (const field of required) {
-      if (body[field] === undefined || body[field] === null || body[field] === '') {
-        throw new ApiError(400, fieldMessage(field));
-      }
-    }
-  }
-
-  if (body.company !== undefined && !body.company.trim()) {
-    throw new ApiError(400, 'Please enter the company name.');
-  }
-  if (body.role !== undefined && !body.role.trim()) {
-    throw new ApiError(400, 'Please enter the role.');
-  }
-  if (body.date !== undefined && isNaN(new Date(body.date).getTime())) {
-    throw new ApiError(400, 'Please enter a valid date.');
-  }
-  if (body.round !== undefined && !ROUND_OPTIONS.includes(body.round)) {
-    throw new ApiError(400, 'Please select a valid round.');
-  }
-  if (body.result !== undefined && !RESULT_OPTIONS.includes(body.result)) {
-    throw new ApiError(400, 'Please select a valid result.');
-  }
-  if (body.rating !== undefined) {
-    const rating = Number(body.rating);
-    if (isNaN(rating) || rating < 1 || rating > 10) {
-      throw new ApiError(400, 'Rating must be between 1 and 10.');
-    }
-  }
-
-  const textFields = ['wentWell', 'wentWrong', 'questionsICouldntAnswer', 'keyLearning', 'whatToImprove', 'topicsToPrepare', 'additionalNotes'];
-  for (const field of textFields) {
-    if (typeof body[field] === 'string' && body[field].length > 3000) {
-      throw new ApiError(400, 'That field is too long. Please shorten it.');
-    }
-  }
-}
-
-function fieldMessage(field) {
-  const messages = {
-    company: 'Please enter the company name.',
-    role: 'Please enter the role.',
-    date: 'Please select a date.',
-    round: 'Please select the interview round.',
-    result: 'Please select the interview result.',
-    rating: 'Please give an overall rating.',
+/** Express middleware: validates req.body and stores the result in req.body. */
+export function validateBody(schema) {
+  return (req, res, next) => {
+    req.body = parseOrThrow(schema, req.body);
+    next();
   };
-  return messages[field] || `Please provide ${field}.`;
+}
+
+/** Express middleware: validates req.query and stores the result in req.validQuery. */
+export function validateQuery(schema) {
+  return (req, res, next) => {
+    req.validQuery = parseOrThrow(schema, req.query, 'Those filters are invalid.');
+    next();
+  };
+}
+
+/** Router param handler: an id that can't exist is simply "not found". */
+export function objectIdParam(notFoundMessage) {
+  return (req, res, next, value) => {
+    if (!schemas.objectId.safeParse(value).success) {
+      return next(new ApiError(404, notFoundMessage));
+    }
+    next();
+  };
 }
