@@ -1,20 +1,28 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
-import { register, login, getMe } from '../controllers/authController.js';
+import {
+  register,
+  login,
+  getMe,
+  updateMe,
+  changePassword,
+  forgotPassword,
+  resetPassword,
+  deleteMe,
+} from '../controllers/authController.js';
 import { protect } from '../middleware/auth.js';
+import { authLimiter, passwordResetLimiter } from '../middleware/rateLimiters.js';
+import { schemas, validateBody } from '../utils/validators.js';
 
 const router = Router();
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: 'Too many attempts. Please try again later.' },
-});
+router.post('/register', authLimiter, validateBody(schemas.register), register);
+router.post('/login', authLimiter, validateBody(schemas.login), login);
+router.post('/forgot-password', passwordResetLimiter, validateBody(schemas.forgotPassword), forgotPassword);
+router.post('/reset-password', authLimiter, validateBody(schemas.resetPassword), resetPassword);
 
-router.post('/register', authLimiter, register);
-router.post('/login', authLimiter, login);
 router.get('/me', protect, getMe);
+router.patch('/me', protect, validateBody(schemas.updateProfile), updateMe);
+router.put('/password', protect, authLimiter, validateBody(schemas.changePassword), changePassword);
+router.delete('/me', protect, authLimiter, validateBody(schemas.deleteAccount), deleteMe);
 
 export default router;

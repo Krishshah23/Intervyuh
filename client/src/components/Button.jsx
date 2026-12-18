@@ -1,15 +1,5 @@
-const VARIANTS = {
-  primary: 'bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200',
-  secondary: 'bg-transparent text-zinc-700 border border-zinc-300 hover:bg-zinc-50 dark:text-zinc-200 dark:border-zinc-700 dark:hover:bg-zinc-900',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
-  ghost: 'bg-transparent text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900',
-};
-
-const SIZES = {
-  sm: 'px-3 py-1.5 text-sm',
-  md: 'px-4 py-2 text-sm',
-  lg: 'px-5 py-2.5 text-base',
-};
+import { Link } from 'react-router-dom';
+import { buttonClasses } from './buttonStyles';
 
 export default function Button({
   variant = 'primary',
@@ -17,13 +7,16 @@ export default function Button({
   className = '',
   disabled = false,
   loading = false,
+  type = 'button',
   children,
   ...props
 }) {
   return (
     <button
+      type={type}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      aria-busy={loading || undefined}
+      className={buttonClasses({ variant, size, className })}
       {...props}
     >
       {loading && (
@@ -31,5 +24,14 @@ export default function Button({
       )}
       {children}
     </button>
+  );
+}
+
+/** A link styled as a button (a <button> inside a <Link> is invalid HTML). */
+export function ButtonLink({ to, variant = 'primary', size = 'md', className = '', children, ...props }) {
+  return (
+    <Link to={to} className={buttonClasses({ variant, size, className })} {...props}>
+      {children}
+    </Link>
   );
 }
