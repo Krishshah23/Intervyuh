@@ -9,6 +9,17 @@ export default function AuthLayout() {
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Track. Learn. Improve.</p>
         </div>
         <Outlet />
+        <p className="mt-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
+          Made by{' '}
+          <a
+            href="https://www.kreesh.me/"
+            target="_blank"
+            rel="noopener"
+            className="font-medium text-zinc-900 hover:underline dark:text-zinc-100"
+          >
+            Krish Shah
+          </a>
+        </p>
       </div>
     </div>
   );
